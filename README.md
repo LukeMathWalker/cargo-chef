@@ -37,6 +37,10 @@ You can install `cargo-chef` from [crates.io](https://crates.io) with
 cargo install cargo-chef --locked
 ```
 
+Installing version 0.1.78 with `--locked` requires Rust 1.88 or later because
+one of its locked dependencies (`cargo-platform` 0.3.2) requires it. This is
+separate from the Rust 2018 edition declared in `Cargo.toml`.
+
 ## How to use
 
 > :warning:  **cargo-chef is not meant to be run locally**  
