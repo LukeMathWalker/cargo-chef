@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+/// Copies like Docker's `COPY`: modification times are kept, so sources predate the cook.
 pub(crate) fn sync_project_to_cook_dir(project_root: &Path, cook_dir: &Path) {
     copy_dir_recursive(project_root, cook_dir, &["target", "recipe.json"]);
 }
@@ -26,6 +27,13 @@ fn copy_dir_recursive(source: &Path, dest: &Path, ignore: &[&str]) {
                 fs::create_dir_all(parent).unwrap();
             }
             fs::copy(&from, &to).unwrap();
+            let modified = fs::metadata(&from).unwrap().modified().unwrap();
+            fs::File::options()
+                .write(true)
+                .open(&to)
+                .unwrap()
+                .set_modified(modified)
+                .unwrap();
         }
     }
 }
