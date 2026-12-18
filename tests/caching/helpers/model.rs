@@ -16,7 +16,7 @@ pub(crate) struct Scenario {
 #[derive(Debug, Clone)]
 pub(crate) struct MemberSpec {
     pub(crate) name: String,
-    pub(crate) version: String,
+    pub(crate) version: Option<String>,
     pub(crate) local_deps: Vec<LocalDep>,
     pub(crate) external_deps: Vec<ExternalDep>,
     pub(crate) has_lib: bool,
@@ -197,7 +197,7 @@ impl Member {
         Self {
             spec: MemberSpec {
                 name: name.to_string(),
-                version: "0.1.0".to_string(),
+                version: Some("0.1.0".to_string()),
                 local_deps: Vec::new(),
                 external_deps: Vec::new(),
                 has_lib: true,
@@ -214,7 +214,7 @@ impl Member {
         Self {
             spec: MemberSpec {
                 name: name.to_string(),
-                version: "0.1.0".to_string(),
+                version: Some("0.1.0".to_string()),
                 local_deps: Vec::new(),
                 external_deps: Vec::new(),
                 has_lib: false,
@@ -228,7 +228,13 @@ impl Member {
 
     /// Override package version.
     pub(crate) fn version(mut self, version: &str) -> Self {
-        self.spec.version = version.to_string();
+        self.spec.version = Some(version.to_string());
+        self
+    }
+
+    /// Omit `version` from the package manifest.
+    pub(crate) fn unversioned(mut self) -> Self {
+        self.spec.version = None;
         self
     }
 

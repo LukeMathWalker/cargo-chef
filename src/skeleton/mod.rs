@@ -3,11 +3,9 @@ mod target;
 mod version_masking;
 
 use crate::skeleton::target::{Target, TargetKind};
-use crate::OptimisationProfile;
 use anyhow::Context;
 use cargo_manifest::Product;
 use fs_err as fs;
-use globwalk::GlobWalkerBuilder;
 use guppy::graph::{DependencyDirection, PackageGraph};
 use pathdiff::diff_paths;
 use serde::{Deserialize, Serialize};
@@ -205,100 +203,14 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
         Ok(())
     }
 
-    /// Scan the target directory and remove all compilation artifacts for libraries and build
-    /// scripts from the current workspace.
-    /// Given the usage of dummy `lib.rs` and `build.rs` files, keeping them around leads to funny
-    /// compilation errors.
-    pub fn remove_compiled_dummies<P: AsRef<Path>>(
-        &self,
-        base_path: P,
-        profile: OptimisationProfile,
-        target: Option<Vec<String>>,
-        target_dir: Option<PathBuf>,
-    ) -> Result<(), anyhow::Error> {
-        let target_dir = match target_dir {
-            None => base_path.as_ref().join("target"),
-            Some(target_dir) => target_dir,
-        };
-
-        // https://doc.rust-lang.org/cargo/guide/build-cache.html
-        // > For historical reasons, the `dev` and `test` profiles are stored
-        // > in the `debug` directory, and the `release` and `bench` profiles are
-        // > stored in the `release` directory. User-defined profiles are
-        // > stored in a directory with the same name as the profile.
-
-        let profile_dir = match &profile {
-            OptimisationProfile::Release => "release",
-            OptimisationProfile::Debug => "debug",
-            OptimisationProfile::Other(profile) if profile == "bench" => "release",
-            OptimisationProfile::Other(profile) if profile == "dev" || profile == "test" => "debug",
-            OptimisationProfile::Other(custom_profile) => custom_profile,
-        };
-
-        let target_directories: Vec<PathBuf> = target
-            .map_or(vec![target_dir.clone()], |targets| {
-                targets
-                    .iter()
-                    .map(|target| target_dir.join(target_str(target)))
-                    .collect()
-            })
-            .iter()
-            .map(|path| path.join(profile_dir))
-            .collect();
-
+    pub fn package_names(&self) -> Result<Vec<String>, anyhow::Error> {
+        let mut names = Vec::new();
         for manifest in &self.manifests {
-            let parsed_manifest =
-                cargo_manifest::Manifest::from_slice(manifest.contents.as_bytes())?;
-            if let Some(package) = parsed_manifest.package.as_ref() {
-                for target_directory in &target_directories {
-                    // Remove dummy libraries.
-                    if let Some(lib) = &parsed_manifest.lib {
-                        let library_name =
-                            lib.name.as_ref().unwrap_or(&package.name).replace('-', "_");
-                        let walker = GlobWalkerBuilder::from_patterns(
-                            target_directory,
-                            &[
-                                format!("/**/lib{library_name}.*"),
-                                format!("/**/lib{library_name}-*"),
-                            ],
-                        )
-                        .build()?;
-                        for file in walker {
-                            let file = file?;
-                            if file.file_type().is_file() {
-                                fs::remove_file(file.path())?;
-                            } else if file.file_type().is_dir() {
-                                fs::remove_dir_all(file.path())?;
-                            }
-                        }
-                    }
-
-                    // Remove dummy build.rs script artifacts.
-                    if package.build.is_some() {
-                        let walker = GlobWalkerBuilder::new(
-                            target_directory,
-                            format!("/build/{}-*/build[-_]script[-_]build*", package.name),
-                        )
-                        .build()?;
-                        for file in walker {
-                            let file = file?;
-                            fs::remove_file(file.path())?;
-                        }
-                    }
-                }
-            }
+            let parsed = cargo_manifest::Manifest::from_slice(manifest.contents.as_bytes())?;
+            names.extend(parsed.package.map(|package| package.name));
         }
-
-        Ok(())
+        Ok(names)
     }
-}
-
-/// If a custom target spec file is used,
-/// (Part of the unstable cargo feature 'build-std'; c.f. https://doc.rust-lang.org/rustc/targets/custom.html )
-/// the `--target` flag refers to a `.json` file in the current directory.
-/// In this case, the actual name of the target is the value of `--target` without the `.json` suffix.
-fn target_str(target: &str) -> &str {
-    target.trim_end_matches(".json")
 }
 
 fn serialize_manifests(manifests: Vec<ParsedManifest>) -> Result<Vec<Manifest>, anyhow::Error> {

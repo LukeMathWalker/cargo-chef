@@ -27,10 +27,7 @@ impl Scenario {
             let member_root = root.path().join(&member.name);
             write_file(member_root.join("Cargo.toml"), &member_manifest(member));
             if member.has_lib {
-                write_file(
-                    member_root.join("src/lib.rs"),
-                    &member_source(&member.name, 0),
-                );
+                write_file(member_root.join("src/lib.rs"), &member_source(member, 0));
             }
             for bin in &member.bins {
                 write_file(
@@ -39,7 +36,7 @@ impl Scenario {
                 );
             }
             if member.has_build_script {
-                write_file(member_root.join("build.rs"), "fn main() {}\n");
+                write_file(member_root.join("build.rs"), BUILD_SCRIPT);
             }
         }
         root
@@ -53,7 +50,7 @@ impl Scenario {
             .find(|m| m.name == member)
             .expect("unknown member");
         if spec.has_lib {
-            write_file(member_root.join("src/lib.rs"), &member_source(member, 1));
+            write_file(member_root.join("src/lib.rs"), &member_source(spec, 1));
         } else {
             let bin = spec
                 .bins
@@ -70,7 +67,7 @@ impl Scenario {
         let member_root = root.join(member);
         write_file(
             member_root.join("build.rs"),
-            "fn main() { println!(\"cargo:rustc-cfg=changed\"); }\n",
+            "fn main() {\n    println!(\"cargo:rustc-env=BUILD_SCRIPT_RAN=yes\");\n    println!(\"cargo:rustc-cfg=changed\");\n}\n",
         );
     }
 
@@ -121,7 +118,9 @@ fn member_manifest(member: &MemberSpec) -> String {
     let mut manifest = String::new();
     manifest.push_str("[package]\n");
     manifest.push_str(&format!("name = \"{}\"\n", member.name));
-    manifest.push_str(&format!("version = \"{}\"\n", member.version));
+    if let Some(version) = &member.version {
+        manifest.push_str(&format!("version = \"{version}\"\n"));
+    }
     if member.has_build_script {
         manifest.push_str("build = \"build.rs\"\n");
     }
@@ -164,11 +163,18 @@ fn member_manifest(member: &MemberSpec) -> String {
     manifest
 }
 
-fn member_source(name: &str, adjustment: i32) -> String {
-    let crate_name = name.replace('-', "_");
-    format!(
+/// Its output is read by the library, so a build that skips the real script fails to compile.
+const BUILD_SCRIPT: &str = "fn main() { println!(\"cargo:rustc-env=BUILD_SCRIPT_RAN=yes\"); }\n";
+
+fn member_source(member: &MemberSpec, adjustment: i32) -> String {
+    let crate_name = member.name.replace('-', "_");
+    let mut source = format!(
         "pub fn id() -> i32 {{\n    42 + {adjustment}\n}}\n\npub fn name() -> &'static str {{\n    \"{crate_name}\"\n}}\n"
-    )
+    );
+    if member.has_build_script {
+        source.push_str("\npub const BUILD_SCRIPT_RAN: &str = env!(\"BUILD_SCRIPT_RAN\");\n");
+    }
+    source
 }
 
 fn workspace_dependencies_manifest(

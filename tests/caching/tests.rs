@@ -209,6 +209,17 @@ fn external_deps_are_not_rebuilt_when_build_script_source_changes() {
 }
 
 #[test]
+fn build_script_output_reaches_the_build_of_an_unversioned_member() {
+    let scenario =
+        Scenario::workspace().member(Member::lib("app").unversioned().with_build_script());
+
+    scenario.run(
+        Modification::ModifySource { member: "app" },
+        Expectation::BuildSucceeds,
+    );
+}
+
+#[test]
 fn recipe_changes_when_build_dependencies_change_for_build_script_member() {
     let scenario = Scenario::workspace().member(
         Member::lib("app")

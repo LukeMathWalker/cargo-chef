@@ -64,13 +64,7 @@ impl Recipe {
             return Ok(());
         }
         build_dependencies(&args);
-        self.skeleton
-            .remove_compiled_dummies(
-                current_directory,
-                args.profile,
-                args.target,
-                args.target_dir,
-            )
+        remove_compiled_dummies(&self.skeleton, &args)
             .context("Failed to clean up dummy compilation artifacts.")?;
         Ok(())
     }
@@ -97,21 +91,13 @@ pub enum AllFeatures {
 
 fn build_dependencies(args: &CookArgs) {
     let CookArgs {
-        profile,
         command: command_arg,
         default_features,
         all_features,
         features,
-        unstable_features,
-        target,
-        target_dir,
         target_args,
-        manifest_path,
         package,
         workspace,
-        offline,
-        frozen,
-        locked,
         verbose,
         timings,
         bin,
@@ -119,9 +105,16 @@ fn build_dependencies(args: &CookArgs) {
         bins,
         no_build: _no_build,
         jobs,
+        profile: _,
+        unstable_features: _,
+        target: _,
+        target_dir: _,
+        manifest_path: _,
+        offline: _,
+        frozen: _,
+        locked: _,
     } = args;
-    let cargo_path = std::env::var("CARGO").expect("The `CARGO` environment variable was not set. This is unexpected: it should always be provided by `cargo` when invoking a custom sub-command, allowing `cargo-chef` to correctly detect which toolchain should be used. Please file a bug.");
-    let mut command = Command::new(cargo_path);
+    let mut command = cargo();
     let command_with_args = match command_arg {
         CommandArg::Build => command.arg("build"),
         CommandArg::Check => command.arg("check"),
@@ -129,11 +122,7 @@ fn build_dependencies(args: &CookArgs) {
         CommandArg::Zigbuild => command.arg("zigbuild"),
         CommandArg::NoBuild => return,
     };
-    if profile == &OptimisationProfile::Release {
-        command_with_args.arg("--release");
-    } else if let OptimisationProfile::Other(custom_profile) = profile {
-        command_with_args.arg("--profile").arg(custom_profile);
-    }
+    locate_artifacts(command_with_args, args);
     if default_features == &DefaultFeatures::Disabled {
         command_with_args.arg("--no-default-features");
     }
@@ -143,19 +132,6 @@ fn build_dependencies(args: &CookArgs) {
     }
     if all_features == &AllFeatures::Enabled {
         command_with_args.arg("--all-features");
-    }
-    if let Some(unstable_features) = unstable_features {
-        for unstable_feature in unstable_features.iter().cloned() {
-            command_with_args.arg("-Z").arg(unstable_feature);
-        }
-    }
-    if let Some(target) = target {
-        for target in target {
-            command_with_args.arg("--target").arg(target);
-        }
-    }
-    if let Some(target_dir) = target_dir {
-        command_with_args.arg("--target-dir").arg(target_dir);
     }
     if target_args.benches {
         command_with_args.arg("--benches");
@@ -169,9 +145,6 @@ fn build_dependencies(args: &CookArgs) {
     if target_args.all_targets {
         command_with_args.arg("--all-targets");
     }
-    if let Some(manifest_path) = manifest_path {
-        command_with_args.arg("--manifest-path").arg(manifest_path);
-    }
     if let Some(package) = package {
         for package in package {
             command_with_args.arg("--package").arg(package);
@@ -184,15 +157,6 @@ fn build_dependencies(args: &CookArgs) {
     }
     if *workspace {
         command_with_args.arg("--workspace");
-    }
-    if *offline {
-        command_with_args.arg("--offline");
-    }
-    if *frozen {
-        command_with_args.arg("--frozen");
-    }
-    if *locked {
-        command_with_args.arg("--locked");
     }
     if *verbose {
         command_with_args.arg("--verbose");
@@ -209,6 +173,63 @@ fn build_dependencies(args: &CookArgs) {
     }
 
     execute_command(command_with_args);
+}
+
+/// Cargo cannot tell the dummies from the real sources that replace them, so it would
+/// reuse what the dummies compiled to.
+fn remove_compiled_dummies(skeleton: &Skeleton, args: &CookArgs) -> Result<(), anyhow::Error> {
+    let packages = skeleton.package_names()?;
+    if packages.is_empty() {
+        return Ok(());
+    }
+    let mut command = cargo();
+    command.arg("clean");
+    for package in packages {
+        command.arg("--package").arg(package);
+    }
+    locate_artifacts(&mut command, args);
+    let status = command.status()?;
+    anyhow::ensure!(status.success(), "`cargo clean` failed: {status}");
+    Ok(())
+}
+
+/// Flags that decide where cargo keeps artifacts and how it reads the workspace.
+fn locate_artifacts(command: &mut Command, args: &CookArgs) {
+    match &args.profile {
+        OptimisationProfile::Release => {
+            command.arg("--release");
+        }
+        OptimisationProfile::Debug => {}
+        OptimisationProfile::Other(custom_profile) => {
+            command.arg("--profile").arg(custom_profile);
+        }
+    }
+    for unstable_feature in args.unstable_features.iter().flatten() {
+        command.arg("-Z").arg(unstable_feature);
+    }
+    for target in args.target.iter().flatten() {
+        command.arg("--target").arg(target);
+    }
+    if let Some(target_dir) = &args.target_dir {
+        command.arg("--target-dir").arg(target_dir);
+    }
+    if let Some(manifest_path) = &args.manifest_path {
+        command.arg("--manifest-path").arg(manifest_path);
+    }
+    if args.offline {
+        command.arg("--offline");
+    }
+    if args.frozen {
+        command.arg("--frozen");
+    }
+    if args.locked {
+        command.arg("--locked");
+    }
+}
+
+fn cargo() -> Command {
+    let cargo_path = std::env::var("CARGO").expect("The `CARGO` environment variable was not set. This is unexpected: it should always be provided by `cargo` when invoking a custom sub-command, allowing `cargo-chef` to correctly detect which toolchain should be used. Please file a bug.");
+    Command::new(cargo_path)
 }
 
 fn execute_command(command: &mut Command) {
