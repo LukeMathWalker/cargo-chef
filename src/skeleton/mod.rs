@@ -275,13 +275,28 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
 
                     // Remove dummy build.rs script artifacts.
                     if package.build.is_some() {
-                        let walker = GlobWalkerBuilder::new(
+                        let walker = GlobWalkerBuilder::from_patterns(
                             target_directory,
-                            format!("/build/{}-*/build[-_]script[-_]build*", package.name),
+                            &[
+                                format!("/build/{}-*/build[-_]script[-_]build*", package.name),
+                                // Cargo 1.100 separates the package name and unit hash.
+                                format!("/build/{}/*/out/build_script_build", package.name),
+                                format!("/build/{}/*/out/build_script_build.exe", package.name),
+                            ],
                         )
                         .build()?;
                         for file in walker {
                             let file = file?;
+                            let dir = file.path().parent().context("Missing artifact directory")?;
+                            // A binary or a generated OUT_DIR file can have the same name.
+                            if dir.ends_with("out")
+                                && !dir
+                                    .with_file_name("fingerprint")
+                                    .join("build-script-build-script-build")
+                                    .is_file()
+                            {
+                                continue;
+                            }
                             fs::remove_file(file.path())?;
                         }
                     }

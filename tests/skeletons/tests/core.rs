@@ -528,3 +528,37 @@ reqwest = {
         "Expected features to contain exactly 'json' from TOML 1.1 multiline inline table"
     );
 }
+
+#[test]
+fn remove_dummy_build_scripts_in_both_cargo_layouts() {
+    let project = CargoWorkspace::new()
+        .bin_package(".", "[package]\nname = \"my-app\"\nedition = \"2021\"")
+        .touch("build.rs")
+        .touch_multiple(&[
+            "target/debug/build/my-app-abc/build-script-build",
+            "target/debug/build/my-app/abc/out/build_script_build",
+            "target/debug/build/my-app/abc/fingerprint/build-script-build-script-build",
+            "target/debug/build/my-app/def/out/build_script_build.exe",
+            "target/debug/build/my-app/def/fingerprint/build-script-build-script-build",
+            "target/debug/build/my-app/bin/out/build_script_build",
+            "target/debug/build/my-app/bin/fingerprint/bin-build_script_build",
+            "target/debug/build/my-app/run/out/build_script_build",
+            "target/debug/build/my-app/run/fingerprint/run-build-script-build-script-build",
+            "target/debug/build/my-app-dep/abc/out/build_script_build",
+            "target/debug/build/my-app-dep/abc/fingerprint/build-script-build-script-build",
+        ])
+        .build();
+    let skeleton = Skeleton::derive(project.path(), None).unwrap();
+
+    skeleton
+        .remove_compiled_dummies(project.path(), chef::OptimisationProfile::Debug, None, None)
+        .unwrap();
+
+    let build = project.path().join("target/debug/build");
+    assert!(!build.join("my-app-abc/build-script-build").exists());
+    assert!(!build.join("my-app/abc/out/build_script_build").exists());
+    assert!(!build.join("my-app/def/out/build_script_build.exe").exists());
+    assert!(build.join("my-app/bin/out/build_script_build").exists());
+    assert!(build.join("my-app/run/out/build_script_build").exists());
+    assert!(build.join("my-app-dep/abc/out/build_script_build").exists());
+}
