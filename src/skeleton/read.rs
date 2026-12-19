@@ -111,7 +111,7 @@ pub(super) fn manifests<P: AsRef<Path>>(
         let relative_path = pathdiff::diff_paths(&absolute_path, base_path).ok_or_else(|| {
             anyhow::anyhow!(
                 "Failed to compute relative path of manifest {:?}",
-                &absolute_path
+                absolute_path
             )
         })?;
 
