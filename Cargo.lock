@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-chef"
-version = "0.1.79"
+version = "0.1.80"
 dependencies = [
  "anyhow",
  "assert_cmd",
