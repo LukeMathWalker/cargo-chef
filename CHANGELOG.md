@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.79](https://github.com/LukeMathWalker/cargo-chef/compare/v0.1.78...v0.1.79) - 2026-12-22
+
+### Fixed
+
+- Remove compiled dummies with `cargo clean`
+
+### Other
+
+- Upgrade to Rust 2024 edition
+- Upgrade to Rust 2021 edition
+- Upgrade to latest versions of dependencies
+- Fix clippy lint on Rust 1.100
+
 ## [0.1.78](https://github.com/LukeMathWalker/cargo-chef/compare/v0.1.77...v0.1.78) - 2026-04-13
 
 ### Added
