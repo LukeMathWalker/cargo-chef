@@ -181,18 +181,18 @@ pub(crate) fn parse_compilation_output(output: &Output) -> (HashSet<String>, Has
 }
 
 fn package_name(package_id: &str) -> String {
-    if let Some(name) = package_id.split_whitespace().next() {
-        if package_id.contains(" (") {
+    if let Some(name) = package_id.split_whitespace().next()
+        && package_id.contains(" (")
+    {
+        return name.to_string();
+    }
+    if package_id.starts_with("registry+")
+        && let Some((_prefix, rest)) = package_id.split_once('#')
+    {
+        if let Some((name, _version)) = rest.split_once('@') {
             return name.to_string();
         }
-    }
-    if package_id.starts_with("registry+") {
-        if let Some((_prefix, rest)) = package_id.split_once('#') {
-            if let Some((name, _version)) = rest.split_once('@') {
-                return name.to_string();
-            }
-            return rest.to_string();
-        }
+        return rest.to_string();
     }
     if let Some(fragment) = package_id.rsplit('/').next() {
         if let Some((name, _version)) = fragment.split_once('#') {

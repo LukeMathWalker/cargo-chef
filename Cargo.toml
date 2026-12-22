@@ -2,7 +2,7 @@
 name = "cargo-chef"
 version = "0.1.78"
 authors = ["Luca Palmieri <lpalmieri@truelayer.com>"]
-edition = "2021"
+edition = "2024"
 description = "A cargo sub-command to build project dependencies for optimal Docker layer caching."
 keywords = ["cargo", "docker", "caching", "dependencies"]
 categories = ["development-tools::cargo-plugins", "command-line-utilities"]

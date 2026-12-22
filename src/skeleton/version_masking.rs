@@ -56,12 +56,11 @@ fn mask_local_versions_in_manifests(
     local_package_names: &HashSet<String>,
 ) {
     for manifest in manifests.iter_mut() {
-        if let Some(package) = manifest.contents.get_mut("package") {
-            if let Some(version) = package.get_mut("version") {
-                if version.as_str().is_some() {
-                    *version = toml::Value::String(CONST_VERSION.to_string());
-                }
-            }
+        if let Some(package) = manifest.contents.get_mut("package")
+            && let Some(version) = package.get_mut("version")
+            && version.as_str().is_some()
+        {
+            *version = toml::Value::String(CONST_VERSION.to_string());
         }
         mask_local_dependency_versions(local_package_names, manifest);
     }
@@ -73,38 +72,36 @@ fn mask_local_dependency_versions(
 ) {
     fn _mask(local_package_names: &HashSet<String>, toml_value: &mut toml::Value) {
         for dependency_key in ["dependencies", "dev-dependencies", "build-dependencies"] {
-            if let Some(dependencies) = toml_value.get_mut(dependency_key) {
-                if let Some(dependencies) = dependencies.as_table_mut() {
-                    for (key, dependency) in dependencies {
-                        if dependency.get("path").is_none() {
-                            // This dependency is not local
-                            continue;
-                        }
+            if let Some(dependencies) = toml_value.get_mut(dependency_key)
+                && let Some(dependencies) = dependencies.as_table_mut()
+            {
+                for (key, dependency) in dependencies {
+                    if dependency.get("path").is_none() {
+                        // This dependency is not local
+                        continue;
+                    }
 
-                        let mut must_mark_version = false;
+                    let mut must_mark_version = false;
 
-                        if let Some(package_name) = dependency.get("package") {
-                            // We are dealing with a renamed package, so we check the name of the
-                            // "source" package.
-                            if package_name
-                                .as_str()
-                                .is_some_and(|n| local_package_names.contains(n))
-                            {
-                                must_mark_version = true;
-                            }
-                        } else {
-                            // The package has not been renamed, so we check the name of the
-                            // key in the dependencies table.
-                            if local_package_names.contains(key.as_str()) {
-                                must_mark_version = true;
-                            }
+                    if let Some(package_name) = dependency.get("package") {
+                        // We are dealing with a renamed package, so we check the name of the
+                        // "source" package.
+                        if package_name
+                            .as_str()
+                            .is_some_and(|n| local_package_names.contains(n))
+                        {
+                            must_mark_version = true;
                         }
+                    } else {
+                        // The package has not been renamed, so we check the name of the
+                        // key in the dependencies table.
+                        if local_package_names.contains(key.as_str()) {
+                            must_mark_version = true;
+                        }
+                    }
 
-                        if must_mark_version {
-                            if let Some(version) = dependency.get_mut("version") {
-                                *version = toml::Value::String(CONST_VERSION.to_string());
-                            }
-                        }
+                    if must_mark_version && let Some(version) = dependency.get_mut("version") {
+                        *version = toml::Value::String(CONST_VERSION.to_string());
                     }
                 }
             }
@@ -127,11 +124,11 @@ fn mask_local_dependency_versions(
     // Check out cargo's documentation (https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html)
     // for more details.
     _mask(local_package_names, &mut manifest.contents);
-    if let Some(targets) = manifest.contents.get_mut("target") {
-        if let Some(target_table) = targets.as_table_mut() {
-            for (_, target_config) in target_table.iter_mut() {
-                _mask(local_package_names, target_config)
-            }
+    if let Some(targets) = manifest.contents.get_mut("target")
+        && let Some(target_table) = targets.as_table_mut()
+    {
+        for (_, target_config) in target_table.iter_mut() {
+            _mask(local_package_names, target_config)
         }
     }
 
@@ -145,10 +142,10 @@ fn mask_local_dependency_versions(
     // for more details.
     if let Some(workspace) = manifest.contents.get_mut("workspace") {
         // Mask the workspace package version
-        if let Some(package) = workspace.get_mut("package") {
-            if let Some(version) = package.get_mut("version") {
-                *version = toml::Value::String(CONST_VERSION.to_string());
-            }
+        if let Some(package) = workspace.get_mut("package")
+            && let Some(version) = package.get_mut("version")
+        {
+            *version = toml::Value::String(CONST_VERSION.to_string());
         }
         // Mask the local crates in the workspace dependencies
         _mask(local_package_names, workspace);

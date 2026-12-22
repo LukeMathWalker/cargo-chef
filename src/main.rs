@@ -1,9 +1,9 @@
-use anyhow::{anyhow, Context};
+use anyhow::{Context, anyhow};
 use chef::{
     AllFeatures, CommandArg, CookArgs, DefaultFeatures, OptimisationProfile, Recipe, TargetArgs,
 };
-use clap::crate_version;
 use clap::Parser;
+use clap::crate_version;
 use fs_err as fs;
 use std::collections::HashSet;
 use std::io::IsTerminal;
@@ -238,12 +238,14 @@ fn _main() -> Result<(), anyhow::Error> {
                 });
 
             let profile = match (release, profile) {
-                (false, None) =>  OptimisationProfile::Debug,
+                (false, None) => OptimisationProfile::Debug,
                 (false, Some(profile)) if profile == "dev" => OptimisationProfile::Debug,
                 (true, None) => OptimisationProfile::Release,
                 (false, Some(profile)) if profile == "release" => OptimisationProfile::Release,
                 (false, Some(custom_profile)) => OptimisationProfile::Other(custom_profile),
-                (true, Some(_)) => Err(anyhow!("You specified both --release and --profile arguments. Please remove one of them, or both"))?
+                (true, Some(_)) => Err(anyhow!(
+                    "You specified both --release and --profile arguments. Please remove one of them, or both"
+                ))?,
             };
             let command = match (check, clippy, zigbuild, no_build) {
                 (true, false, false, false) => CommandArg::Check,
@@ -251,7 +253,9 @@ fn _main() -> Result<(), anyhow::Error> {
                 (false, false, true, false) => CommandArg::Zigbuild,
                 (false, false, false, true) => CommandArg::NoBuild,
                 (false, false, false, false) => CommandArg::Build,
-                _ => Err(anyhow!("Only one (or none) of the  `clippy`, `check`, `zigbuild`, and `no-build` arguments are allowed. Please remove some of them, or all"))?,
+                _ => Err(anyhow!(
+                    "Only one (or none) of the  `clippy`, `check`, `zigbuild`, and `no-build` arguments are allowed. Please remove some of them, or all"
+                ))?,
             };
 
             let default_features = if no_default_features {

@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use crate::support::{check, CargoWorkspace};
-use assert_fs::prelude::*;
+use crate::support::{CargoWorkspace, check};
 use assert_fs::TempDir;
+use assert_fs::prelude::*;
 use chef::Skeleton;
 use expect_test::expect;
 use predicates::prelude::*;
