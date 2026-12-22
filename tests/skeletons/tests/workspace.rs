@@ -122,10 +122,12 @@ edition = "2018"
 
     // Assert:
     // - that "ci" is *still* in the list of `skeleton`'s manifests
-    assert!(skeleton
-        .manifests
-        .iter()
-        .any(|manifest| !manifest.contents.contains("ci")));
+    assert!(
+        skeleton
+            .manifests
+            .iter()
+            .any(|manifest| !manifest.contents.contains("ci"))
+    );
 
     // - that the list of members has been cut down to "backend", as expected
     let gold = r#"[workspace]

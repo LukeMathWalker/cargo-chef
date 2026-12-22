@@ -1,7 +1,7 @@
 //! Logic to read all the files required to build a caching layer for a project.
 use super::ParsedManifest;
-use crate::skeleton::target::{Target, TargetKind};
 use crate::RustToolchainFile;
+use crate::skeleton::target::{Target, TargetKind};
 use guppy::graph::{BuildTargetId, BuildTargetKind, PackageGraph, PackageMetadata};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

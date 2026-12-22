@@ -1,5 +1,5 @@
-use assert_fs::prelude::{FileTouch, FileWriteStr, PathChild, PathCreateDir};
 use assert_fs::TempDir;
+use assert_fs::prelude::{FileTouch, FileWriteStr, PathChild, PathCreateDir};
 use chef::Recipe;
 
 fn quick_recipe(content: &str) -> Recipe {
